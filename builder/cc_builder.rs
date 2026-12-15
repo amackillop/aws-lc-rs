@@ -299,8 +299,18 @@ impl CcBuilder {
             build_options.push(BuildOption::flag("-Wno-unused-parameter"));
             // On emscripten, `-pthread` forces a shared-memory wasm module
             // (requires SharedArrayBuffer); build single-threaded instead.
-            if target_os() != "emscripten" {
+            // ESP-IDF's GCC rejects `-pthread`; its pthreads need no flag.
+            if target_os() != "emscripten" && target_os() != "espidf" {
                 build_options.push(BuildOption::flag("-pthread"));
+            }
+            if target_os() == "espidf" {
+                // ESP-IDF's build system defines it for every target it builds for, and
+                // AWS-LC's target.h selects its ESP-IDF platform by it.
+                build_options.push(BuildOption::define("ESP_PLATFORM", "1"));
+                // ESP-IDF ships the socket and terminal headers in its components (lwip,
+                // newlib's platform_include), not in its toolchain, so this build lacks them.
+                build_options.push(BuildOption::define("OPENSSL_NO_SOCK", "1"));
+                build_options.push(BuildOption::define("OPENSSL_NO_TTY", "1"));
             }
             if target_os() == "linux" || target_os() == "emscripten" {
                 build_options.push(BuildOption::define("_XOPEN_SOURCE", "700"));
